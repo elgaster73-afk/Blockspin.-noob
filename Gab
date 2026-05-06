@@ -1,0 +1,143 @@
+-- // Hermanos Dev Style - Blockspin Full + Invisible
+print("🔥 Hermanos Dev - Blockspin Loaded")
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+getgenv().Hermanos = {
+    SilentAim = true,
+    ESP = true,
+    KillAura = true,
+    Invisible = false,
+    AutoFarm = false,
+    FOV = 700,
+    HitChance = 95,
+    TeamCheck = true,
+}
+
+-- ==================== MENÚ ====================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 380, 0, 450)
+MainFrame.Position = UDim2.new(0.5, -190, 0.5, -225)
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1,0,0,50)
+Title.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+Title.Text = "HERMANOS DEV - BLOCKSPIN"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.TextSize = 20
+Title.Font = Enum.Font.GothamBold
+Title.Parent = MainFrame
+
+local y = 60
+local function AddToggle(name, default)
+    local Toggle = Instance.new("TextButton")
+    Toggle.Size = UDim2.new(0.9,0,0,45)
+    Toggle.Position = UDim2.new(0.05,0,0,y)
+    Toggle.BackgroundColor3 = default and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(170, 0, 0)
+    Toggle.Text = name .. ": " .. (default and "ON" or "OFF")
+    Toggle.TextColor3 = Color3.new(1,1,1)
+    Toggle.TextSize = 16
+    Toggle.Parent = MainFrame
+
+    Toggle.MouseButton1Click:Connect(function()
+        getgenv().Hermanos[name] = not getgenv().Hermanos[name]
+        Toggle.Text = name .. ": " .. (getgenv().Hermanos[name] and "ON" or "OFF")
+        Toggle.BackgroundColor3 = getgenv().Hermanos[name] and Color3.fromRGB(0,170,0) or Color3.fromRGB(170,0,0)
+        
+        if name == "Invisible" then
+            SetInvisible(getgenv().Hermanos.Invisible)
+        end
+    end)
+    y = y + 55
+end
+
+AddToggle("SilentAim", true)
+AddToggle("ESP", true)
+AddToggle("KillAura", true)
+AddToggle("Invisible", false)
+AddToggle("AutoFarm", false)
+
+StarterGui:SetCore("SendNotification", {
+    Title = "Hermanos Dev",
+    Text = "Menú cargado correctamente\nRightShift = Abrir/Cerrar Menú",
+    Duration = 10
+})
+
+-- ==================== INVISIBLE ====================
+function SetInvisible(state)
+    if not LocalPlayer.Character then return end
+    for _, v in ipairs(LocalPlayer.Character:GetDescendants()) do
+        if v:IsA("BasePart") and v.Name \~= "HumanoidRootPart" then
+            v.Transparency = state and 1 or 0
+        elseif v:IsA("Decal") or v:IsA("Texture") then
+            v.Transparency = state and 1 or 0
+        end
+    end
+end
+
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(1)
+    if getgenv().Hermanos.Invisible then
+        SetInvisible(true)
+    end
+end)
+
+-- ==================== SILENT AIM ====================
+local mt = getrawmetatable(game)
+local old = mt.__namecall
+setreadonly(mt, false)
+
+mt.__namecall = newcclosure(function(self, ...)
+    local args = {...}
+    if getgenv().Hermanos.SilentAim and getnamecallmethod() == "FireServer" then
+        local closest = nil
+        local shortest = math.huge
+        local mouse = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p \~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                if getgenv().Hermanos.TeamCheck and p.Team == LocalPlayer.Team then continue end
+                local root = p.Character.HumanoidRootPart
+                local pos, onScreen = Camera:WorldToViewportPoint(root.Position)
+                if onScreen then
+                    local d = (Vector2.new(pos.X, pos.Y) - mouse).Magnitude
+                    if d < getgenv().Hermanos.FOV and d < shortest then
+                        shortest = d
+                        closest = root
+                    end
+                end
+            end
+        end
+
+        if closest and math.random(100) <= getgenv().Hermanos.HitChance then
+            if typeof(args[1]) == "Vector3" then
+                local off = 1.5
+                args[1] = closest.Position + Vector3.new(math.random(-off,off), math.random(-off,off), math.random(-off,off))
+            end
+        end
+    end
+    return old(self, unpack(args))
+end)
+setreadonly(mt, true)
+
+-- ==================== TECLA MENU ====================
+UserInputService.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        ScreenGui.Enabled = not ScreenGui.Enabled
+    end
+end)
+
+print("✅ Script Hermanos Dev cargado")
